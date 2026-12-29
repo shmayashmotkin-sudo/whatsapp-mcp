@@ -1,0 +1,47 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "whatsapp-mcp",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-08",
+  // OAuth clients can point the Worker at a metadata URL. This keeps those fetches off private addresses.
+  "compatibility_flags": ["global_fetch_strictly_public"],
+  // The pairing page and the MCP endpoint live on the workers.dev address;
+  // per-version preview URLs would only add more ways in.
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "secrets": { "required": ["SECRET"] },
+  // OAuth clients and grants. Created on the first deploy.
+  "kv_namespaces": [{ "binding": "OAUTH_KV","id": "1306699d1cf949749135ddb9f08bfc1c" }],
+  // Sign-in attempts per IP.
+  "ratelimits": [
+    { "name": "SIGN_IN_LIMIT", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } },
+  ],
+  // Speech to text for voice messages (billed per audio minute) and image descriptions
+  // (billed per token).
+  "ai": { "binding": "AI" },
+  "vars": {
+    // IANA zone the tools show and read times in.
+    "TIMEZONE": "America/Detroit",
+    // "@cf/openai/whisper-large-v3-turbo", "@cf/deepgram/nova-3" or "off".
+    "TRANSCRIBE_MODEL": "@cf/openai/whisper-large-v3-turbo",
+    // "@cf/mistralai/mistral-small-3.1-24b-instruct", "@cf/meta/llama-4-scout-17b-16e-instruct" or "off".
+    "DESCRIBE_MODEL": "@cf/mistralai/mistral-small-3.1-24b-instruct",
+    // Language spoken in most voice messages, e.g. "pt". Empty detects it per message.
+    "TRANSCRIBE_LANGUAGE": "en",
+    // Language image descriptions are written in, e.g. "pt". English if empty.
+    "DESCRIBE_LANGUAGE": "en",
+    // "oauth", "api_key" (SECRET as a Bearer token) or "both".
+    "AUTH_MODE": "both",
+    // What MCP clients can do with webhooks: "manage", "read" (list only) or "off".
+    // The REST API and the pairing page manage them in every mode.
+    "WEBHOOK_TOOLS": "manage",
+    // Minutes between visits to WhatsApp to take the messages it held. "0" keeps the
+    // socket open all day, which costs about 330,000 GB-s a month per account.
+    "VISIT_MINUTES": "5",
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "ACCOUNT", "class_name": "WhatsAppAccount" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["WhatsAppAccount"] }],
+}
